@@ -1,0 +1,21 @@
+# Вложенные клоны репозиториев (подключаются отдельно по ссылкам из README.md)
+repos/
+
+# Временные файлы Office и ОС
+~$*.docx
+~$*.xlsx
+~$*.pptx
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Секреты и локальное окружение
+.env
+.env.*
+*.local
+
+# Кэш и настройки IDE
+__pycache__/
+*.py[cod]
+.vscode/
+.idea/

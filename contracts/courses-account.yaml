@@ -1,0 +1,550 @@
+openapi: 3.1.0
+info:
+  title: Курсы и отборы (К3) и Единый аккаунт и кабинет (К4), межсервисный контракт
+  version: 0.3.0
+  description: |
+    Двусторонний межсервисный контракт между сервисом «Курсы и отборы» (К3) и сервисом «Единый аккаунт и кабинет» (К4).
+
+    - **К4 -> К3:** идентификатор аккаунта (`UUID v4`), глобальная роль (`EXTERNAL_USER` / `STAFF`),
+      продуктовые роли и согласованные поля профиля пользователя для анкеты отбора и списков участников.
+    - **К3 -> К4:** уведомления (`source = courses`), события календаря (`source = courses`),
+      список курсов и отборов пользователя и данные сводки «Мои курсы и отборы» (включая доступные курсы) для кабинета.
+servers:
+  - url: http://localhost:8084
+    description: Сервис «Единый аккаунт и кабинет» (К4)
+  - url: http://localhost:8083
+    description: Сервис «Курсы и отборы» (К3)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: К4 -> К3
+    description: Поток данных из Единого аккаунта (К4) в «Курсы и отборы» (К3) — профили, роли и поиск пользователей
+  - name: К3 -> К4
+    description: Поток данных из «Курсов и отборов» (К3) в Единый аккаунт (К4) — уведомления, календарь и сводка кабинета
+
+paths:
+  /api/v1/profiles/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [К4 -> К3]
+      summary: Получить профиль пользователя по ID
+      description: |
+        Используется К3 для автоподстановки данных профиля в анкету отбора и проверки ролей.
+      operationId: getProfileById
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      responses:
+        '200':
+          description: Профиль пользователя
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserProfile'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  
+  /api/v1/profiles/batch:
+    post:
+      tags: [К4 -> К3]
+      summary: Получить профили списком
+      description: Используется К3 для отображения ФИО и почты кандидатов и слушателей в списках, выгрузках и очереди проверки. Ненайденные ID возвращаются в `notFound` (до 200 ID за запрос).
+      operationId: getProfilesBatch
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfilesBatchRequest'}
+      responses:
+        '200':
+          description: Найденные профили и список ненайденных ID
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfilesBatchResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/profiles/search:
+    get:
+      tags: [К4 -> К3]
+      summary: Поиск пользователей по ФИО или email
+      description: Регистронезависимый поиск по подстроке (`q`, 3–100 символов) по полям `firstName`, `lastName` и `email` с опциональным фильтром по роли `role`. Используется в том числе при формировании списка приглашений на закрытый курс.
+      operationId: searchProfiles
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: {type: string, minLength: 3, maxLength: 100}
+        - name: role
+          in: query
+          schema: {type: string}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Страница профилей
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserProfilePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/notifications:
+    post:
+      tags: [К3 -> К4]
+      summary: Отправить уведомление пользователю
+      description: |
+        Вызывается К3 при появлении результата проверки работы, публикации этапа/итогов отбора,
+        открытии записи на первую или дополнительные волны очного этапа и приглашении на закрытый курс (`source = courses`).
+        Перенос и отмену очной волны К3 не отправляет (их рассылает К1).
+        Идемпотентность обеспечивается заголовком `Idempotency-Key` (`UUID v4`).
+      operationId: createNotification
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationCreate'}
+      responses:
+        '201':
+          description: Уведомление создано
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/calendar/events:
+    post:
+      tags: [К3 -> К4]
+      summary: Создать событие в общем календаре
+      description: |
+        Передает дедлайны заданий курсов и сроки этапов отбора (`source = courses`).
+        Каждая запись привязана к одному `userId` с составным `sourceEventId` вида `{objectId}:{userId}`.
+        Идемпотентно по паре `(source, sourceEventId)`. Ожидаемая задержка отображения <= 60 секунд.
+        События волн очного этапа ведет К1 без дублирования.
+      operationId: createCalendarEvent
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CalendarEventCreate'}
+      responses:
+        '201':
+          description: Событие создано
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarEvent'}
+        '200':
+          description: Событие с такой парой `(source, sourceEventId)` уже существует
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarEvent'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/calendar/events/by-source/{source}/{sourceEventId}:
+    put:
+      tags: [К3 -> К4]
+      summary: Обновить событие календаря или пометить отмененным
+      description: |
+        Используется при изменении сроков задания/этапа (`status = ACTIVE`) или при отмене/снятии дедлайна организатором
+        (`status = CANCELLED`, чтобы запись сохранилась в календаре со статусом отмены без физического удаления).
+        Ответ `404`, если записи еще нет (тогда К3 создает ее через `POST`).
+      operationId: updateCalendarEventBySource
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      parameters:
+        - $ref: '#/components/parameters/CalendarSource'
+        - $ref: '#/components/parameters/CalendarSourceEventId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CalendarEventCreate'}
+      responses:
+        '200':
+          description: Событие обновлено
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarEvent'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+    delete:
+      tags: [К3 -> К4]
+      summary: Удалить событие календаря при самостоятельном выходе пользователя
+      description: Физически удаляет событие из календаря, если пользователь сам отменил участие. Идемпотентно (`204`).
+      operationId: deleteCalendarEventBySource
+      servers:
+        - url: http://localhost:8084
+          description: Сервис «Единый аккаунт и кабинет» (К4)
+      parameters:
+        - $ref: '#/components/parameters/CalendarSource'
+        - $ref: '#/components/parameters/CalendarSourceEventId'
+      responses:
+        '204':
+          description: Событие удалено
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/users/{userId}/courses:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [К3 -> К4]
+      summary: Получить постраничный список курсов и отборов пользователя
+      description: |
+        Страница «Мои курсы и отборы» в личном кабинете К4: возвращает курсы по записи и отборы по заявке.
+      operationId: listUserCourses
+      servers:
+        - url: http://localhost:8083
+          description: Сервис «Курсы и отборы» (К3)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Страница курсов и отборов пользователя
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserCoursesPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/users/{userId}/courses/summary:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [К3 -> К4]
+      summary: Получить сводку «Мои курсы и отборы» и доступные курсы 
+      description: Вызывается сервисом К4 для виджета «Мои курсы и отборы» на главной странице кабинета и блока доступных курсов.
+      operationId: getCoursesSummary
+      servers:
+        - url: http://localhost:8083
+          description: Сервис «Курсы и отборы» (К3)
+      responses:
+        '200':
+          description: Сводка курсов и отборов пользователя
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserCoursesSummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'JWT-токен пользователя либо сервисный токен (Client Credentials Flow, Keycloak `realm: education`).'
+  
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string, format: uuid}
+    CalendarSource:
+      name: source
+      in: path
+      required: true
+      schema: {type: string, enum: [courses], default: courses}
+    CalendarSourceEventId:
+      name: sourceEventId
+      in: path
+      required: true
+      description: Идентификатор события в К3, например `{assignmentId}:{userId}` или `{stageId}:{userId}`
+      schema: {type: string, minLength: 1, maxLength: 120}
+
+  responses:
+    BadRequest:
+      description: Ошибка проверки запроса (`VALIDATION_ERROR`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Отсутствует или недействителен токен
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: Нет прав доступа
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Не найдено
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ServiceUnavailable:
+      description: Смежный сервис временно недоступен
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: {type: string}
+              message: {type: string}
+    GlobalRole:
+      type: string
+      enum: [EXTERNAL_USER, STAFF]
+    
+    UserCategory:
+      type: string
+      enum: [STUDENT, SCHOOLCHILD, PARENT, TEACHER]
+    
+    UserProfile:
+      type: object
+      required: [userId, email, roles]
+      properties:
+        userId: {type: string, format: uuid}
+        email: {type: string, format: email}
+        firstName: {type: [string, 'null']}
+        lastName: {type: [string, 'null']}
+        fullName: {type: [string, 'null']}
+        roles:
+          type: array
+          items: {type: string}
+          description: Массив ролей пользователя из PR #1 `events-account.yaml` (например, `EVENTS_ORGANIZER`).
+        globalRole:
+          oneOf:
+            - $ref: '#/components/schemas/GlobalRole'
+            - type: 'null'
+        category:
+          oneOf:
+            - $ref: '#/components/schemas/UserCategory'
+            - type: 'null'
+        courseYear: {type: [integer, 'null'], minimum: 1, maximum: 6}
+        graduationYear: {type: [integer, 'null'], minimum: 2000, maximum: 2040}
+        faculty: {type: [string, 'null']}
+        institute: {type: [string, 'null']}
+        university: {type: [string, 'null']}
+
+    UserProfilePage:
+      type: object
+      required: [content, page, size, totalElements]
+      properties:
+        content:
+          type: array
+          items: {$ref: '#/components/schemas/UserProfile'}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+
+    ProfilesBatchRequest:
+      type: object
+      required: [userIds]
+      properties:
+        userIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          items: {type: string, format: uuid}
+
+    ProfilesBatchResponse:
+      type: object
+      required: [profiles, notFound]
+      properties:
+        profiles:
+          type: array
+          items: {$ref: '#/components/schemas/UserProfile'}
+        notFound:
+          type: array
+          items: {type: string, format: uuid}
+
+    NotificationType:
+      type: string
+      enum: [INFO, SUCCESS, WARNING, ACTION_REQUIRED]
+      default: INFO
+
+    NotificationCreate:
+      type: object
+      required: [userId, title, message, source]
+      properties:
+        userId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200}
+        message: {type: string, minLength: 1, maxLength: 2000}
+        source:
+          type: string
+          enum: [courses]
+          default: courses
+        type: {$ref: '#/components/schemas/NotificationType'}
+        actionUrl: {type: [string, 'null'], format: uri-reference}
+
+    Notification:
+      allOf:
+        - $ref: '#/components/schemas/NotificationCreate'
+        - type: object
+          required: [id, createdAt, read]
+          properties:
+            id: {type: string, format: uuid}
+            createdAt: {type: string, format: date-time}
+            read: {type: boolean}
+
+    CalendarEventStatus:
+      type: string
+      enum: [ACTIVE, CANCELLED]
+
+    CalendarEventCreate:
+      type: object
+      required: [source, sourceEventId, title, startsAt]
+      properties:
+        source:
+          type: string
+          enum: [courses]
+          default: courses
+        sourceEventId: {type: string, minLength: 1, maxLength: 120}
+        userId: {type: [string, 'null'], format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: [string, 'null'], maxLength: 2000}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: [string, 'null'], format: date-time}
+        status:
+          $ref: '#/components/schemas/CalendarEventStatus'
+          default: ACTIVE
+        url: {type: [string, 'null'], format: uri-reference}
+    
+    CalendarEvent:
+      allOf:
+        - $ref: '#/components/schemas/CalendarEventCreate'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string, format: uuid}
+
+    SummaryCourseItem:
+      type: object
+      required: [courseId, title, format, progressStatus, targetUrl]
+      properties:
+        courseId: {type: string, format: uuid}
+        title: {type: string}
+        format: {type: string, enum: [SYNCHRONOUS, ASYNCHRONOUS]}
+        progressStatus: {type: string, enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]}
+        nearestDeadlineAt: {type: [string, 'null'], format: date-time}
+        targetUrl: {type: string, format: uri-reference}
+
+    SummarySelectionItem:
+      type: object
+      required: [selectionId, title, applicationStatus, targetUrl]
+      properties:
+        selectionId: {type: string, format: uuid}
+        title: {type: string}
+        applicationStatus: {type: string, enum: [IN_PROGRESS, WAITING_REVIEW, PASSED, FAILED]}
+        nearestDeadlineAt: {type: [string, 'null'], format: date-time}
+        targetUrl: {type: string, format: uri-reference}
+
+    AvailableCourseItem:
+      type: object
+      required: [courseId, title, accessType, targetUrl]
+      properties:
+        courseId: {type: string, format: uuid}
+        title: {type: string}
+        accessType: {type: string, enum: [OPEN, INVITE_ONLY]}
+        targetUrl: {type: string, format: uri-reference}
+
+    UserCourseOrSelectionItem:
+      type: object
+      required: [kind, id, title, status, url]
+      properties:
+        kind: {type: string, enum: [COURSE, SELECTION]}
+        id: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string}
+        nearestDeadlineAt: {type: [string, 'null'], format: date-time}
+        url: {type: string, format: uri-reference}
+
+    UserCoursesPage:
+      type: object
+      required: [content, page, size, totalElements]
+      properties:
+        content:
+          type: array
+          items: {$ref: '#/components/schemas/UserCourseOrSelectionItem'}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+
+    UserCoursesSummary:
+      type: object
+      required: [userId, courses, selections, availableCourses]
+      properties:
+        userId: {type: string, format: uuid}
+        courses:
+          type: array
+          items: {$ref: '#/components/schemas/SummaryCourseItem'}
+        selections:
+          type: array
+          items: {$ref: '#/components/schemas/SummarySelectionItem'}
+        availableCourses:
+          type: array
+          items: {$ref: '#/components/schemas/AvailableCourseItem'}

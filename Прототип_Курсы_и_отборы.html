@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип · Курсы и отборы · команда 3</title>
+<style>
+:root{
+  color-scheme: light;
+  /* токены в именах shadcn/ui */
+  --background:#ffffff; --foreground:#18181b;
+  --muted:#f4f4f5; --muted-foreground:#71717a;
+  --card:#ffffff; --border:#e4e4e7; --input:#e4e4e7; --ring:#18181b;
+  --primary:#ffdd2d; --primary-foreground:#18181b; --primary-hover:#fcc521;
+  --secondary:#f4f4f5; --secondary-foreground:#18181b;
+  --destructive:#dc2626; --success:#16a34a; --info:#2563eb; --warning:#d97706;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:var(--foreground);background:#fafafa;line-height:1.45}
+button{font:inherit;cursor:pointer}
+a{color:inherit}
+/* ---- шапка экосистемы (команда 4) ---- */
+.eco{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:20px;position:sticky;top:0;z-index:20}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--primary);display:grid;place-items:center;font-style:normal;font-weight:800}
+.eco nav{display:flex;gap:4px}
+.eco nav a{padding:6px 12px;border-radius:8px;text-decoration:none;color:var(--muted-foreground)}
+.eco nav a.on{background:var(--muted);color:var(--foreground);font-weight:600}
+.eco .sp{flex:1}
+.eco .tag{font-size:11px;color:var(--muted-foreground);border:1px dashed #a1a1aa;border-radius:6px;padding:2px 6px}
+.bell{position:relative;width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:#fff;display:grid;place-items:center}
+.bell b{position:absolute;top:-4px;right:-4px;background:var(--destructive);color:#fff;font-size:10px;border-radius:10px;padding:0 5px}
+.ava{width:32px;height:32px;border-radius:50%;background:#e0e7ff;display:grid;place-items:center;font-weight:600;font-size:12px}
+/* ---- каркас ---- */
+.shell{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 56px)}
+aside{background:#fff;border-right:1px solid var(--border);padding:16px 12px;position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto}
+.prod{font-weight:700;font-size:15px;padding:4px 8px 12px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-foreground);padding:12px 8px 6px}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 4px}
+.roles button{border:1px solid var(--border);background:#fff;border-radius:8px;padding:6px;font-size:12px}
+.roles button.on{background:var(--foreground);color:#fff;border-color:var(--foreground)}
+.menu a{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;text-decoration:none;cursor:pointer;color:#3f3f46}
+.menu a:hover{background:var(--muted)}
+.menu a.on{background:var(--muted);font-weight:600;color:var(--foreground)}
+.menu a span{width:20px;height:20px;border-radius:6px;background:var(--muted);font-size:11px;display:grid;place-items:center;color:var(--muted-foreground)}
+.menu a.on span{background:var(--primary);color:var(--primary-foreground)}
+main{padding:24px 32px 64px;max-width:1120px;width:100%}
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.crumbs{color:var(--muted-foreground);font-size:13px;flex:1}
+.crumbs b{color:var(--foreground);font-weight:500}
+.seg{display:inline-flex;background:var(--muted);padding:3px;border-radius:10px;gap:2px}
+.seg button{border:0;background:transparent;padding:5px 10px;border-radius:7px;font-size:12px;color:var(--muted-foreground)}
+.seg button.on{background:#fff;color:var(--foreground);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:500}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:18px;margin:0 0 12px}
+h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--muted-foreground);margin:0 0 20px}
+/* ---- компоненты (как shadcn) ---- */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.g21{grid-template-columns:2fr 1fr}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:8px;border:1px solid transparent;font-weight:500;white-space:nowrap}
+.btn-p{background:var(--primary);color:var(--primary-foreground)}.btn-p:hover{background:var(--primary-hover)}
+.btn-o{background:#fff;border-color:var(--border)}.btn-o:hover{background:var(--muted)}
+.btn-g{background:transparent}.btn-g:hover{background:var(--muted)}
+.btn-d{background:var(--destructive);color:#fff}
+.btn-sm{height:30px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.b-gray{background:var(--muted);color:#3f3f46}
+.b-green{background:#dcfce7;color:#166534}
+.b-red{background:#fee2e2;color:#991b1b}
+.b-blue{background:#dbeafe;color:#1e40af}
+.b-amber{background:#fef3c7;color:#92400e}
+.b-yellow{background:var(--primary);color:var(--primary-foreground)}
+.b-out{border-color:var(--border);background:#fff}
+.row{display:flex;align-items:center;gap:12px}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.muted{color:var(--muted-foreground)}
+.sm{font-size:12px}
+.sep{height:1px;background:var(--border);margin:16px 0}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label{font-weight:500;font-size:13px}
+.field .hint{font-size:12px;color:var(--muted-foreground)}
+.field .err{font-size:12px;color:var(--destructive)}
+.input,select,textarea{height:36px;border:1px solid var(--input);border-radius:8px;padding:0 12px;font:inherit;background:#fff;width:100%}
+textarea{height:auto;min-height:80px;padding:8px 12px;resize:vertical}
+.input:focus,select:focus,textarea:focus{outline:2px solid var(--ring);outline-offset:1px}
+.input.bad{border-color:var(--destructive)}
+.input[readonly]{background:var(--muted)}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer}
+.opt:hover{background:#fafafa}
+.opt.on{border-color:var(--foreground);box-shadow:0 0 0 1px var(--foreground)}
+.dot{width:16px;height:16px;border-radius:50%;border:1.5px solid #a1a1aa;flex:none;margin-top:2px}
+.opt.on .dot{border:5px solid var(--foreground)}
+.box{width:16px;height:16px;border-radius:4px;border:1.5px solid #a1a1aa;flex:none;margin-top:2px}
+.opt.on .box{background:var(--foreground);border-color:var(--foreground)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:500;color:var(--muted-foreground);font-size:12px;padding:10px 12px;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:hover td{background:#fafafa}
+.tbl{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:#fff}
+.alert{display:flex;gap:12px;border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;background:#fff;margin-bottom:16px}
+.alert .ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.a-info{background:#eff6ff;border-color:#bfdbfe}.a-info .ic{background:var(--info);color:#fff}
+.a-warn{background:#fffbeb;border-color:#fde68a}.a-warn .ic{background:var(--warning);color:#fff}
+.a-err{background:#fef2f2;border-color:#fecaca}.a-err .ic{background:var(--destructive);color:#fff}
+.a-ok{background:#f0fdf4;border-color:#bbf7d0}.a-ok .ic{background:var(--success);color:#fff}
+.progress{height:8px;background:var(--muted);border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--foreground);border-radius:99px}
+.tabs{display:inline-flex;background:var(--muted);padding:3px;border-radius:10px;margin-bottom:16px}
+.tabs{max-width:100%;overflow-x:auto}
+.tabs button{white-space:nowrap;border:0;background:transparent;padding:6px 14px;border-radius:7px;color:var(--muted-foreground)}
+.tabs button.on{background:#fff;color:var(--foreground);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:500}
+/* степпер этапов — кастомный компонент на базе shadcn */
+.steps{position:relative}
+.step{display:grid;grid-template-columns:36px 1fr auto;gap:14px;padding:0 0 22px;position:relative}
+.step:not(:last-child)::before{content:"";position:absolute;left:17px;top:36px;bottom:0;width:2px;background:var(--border)}
+.step.done:not(:last-child)::before{background:var(--foreground)}
+.sc{width:36px;height:36px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;font-weight:600;background:#fff;z-index:1}
+.step.done .sc{background:var(--foreground);color:#fff;border-color:var(--foreground)}
+.step.cur .sc{background:var(--primary);border-color:var(--primary)}
+.step.fail .sc{background:#fee2e2;border-color:#fecaca;color:#991b1b}
+.wave{border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:#fff;cursor:pointer}
+.wave.on{border-color:var(--foreground);box-shadow:0 0 0 1px var(--foreground)}
+.wave.full{opacity:.55;cursor:not-allowed}
+.kpi{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.funnel .bar{height:34px;background:var(--primary);border-radius:8px;display:flex;align-items:center;padding:0 12px;font-weight:600;margin-bottom:6px;color:var(--primary-foreground)}
+.funnel .bar.dark{background:var(--foreground);color:#fff}
+.stage{border:1px solid var(--border);border-radius:var(--radius);background:#fff;padding:14px 16px;display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:center;margin-bottom:10px}
+.stage.gate{border-style:dashed;background:#fafafa}
+.handle{color:#a1a1aa;cursor:grab;letter-spacing:-2px}
+.chapter{border:1px solid var(--border);border-radius:var(--radius);background:#fff;margin-bottom:12px;overflow:hidden}
+.chapter header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fafafa;border-bottom:1px solid var(--border)}
+.lesson{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.lesson:last-child{border-bottom:0}
+.ico{width:28px;height:28px;border-radius:8px;background:var(--muted);display:grid;place-items:center;font-size:13px}
+.work{font-family:ui-monospace,Consolas,monospace;background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13px;white-space:pre-wrap}
+/* состояния */
+.sk{background:linear-gradient(90deg,#f4f4f5 25%,#e9e9eb 37%,#f4f4f5 63%);background-size:400% 100%;animation:sh 1.4s ease infinite;border-radius:8px}
+@keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.empty{border:1px dashed #d4d4d8;border-radius:var(--radius);padding:56px 24px;text-align:center;background:#fff}
+.empty .ei{width:48px;height:48px;border-radius:12px;background:var(--muted);display:grid;place-items:center;margin:0 auto 12px;font-size:22px}
+/* оверлеи */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.ov.on{display:flex}
+.dlg{background:#fff;border-radius:var(--radius);padding:24px;width:440px;max-width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+.dlg .row{justify-content:flex-end;margin-top:20px}
+.sheet{position:fixed;top:0;right:0;height:100vh;width:400px;background:#fff;border-left:1px solid var(--border);box-shadow:-10px 0 30px rgba(0,0,0,.08);transform:translateX(100%);transition:.2s;z-index:60;padding:24px;overflow:auto}
+.sheet.on{transform:none}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--foreground);color:#fff;padding:12px 16px;border-radius:10px;z-index:70;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;max-width:360px}
+.toast.on{opacity:1;transform:none}
+.note{font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;margin-top:20px}
+@media (max-width:860px){.shell{grid-template-columns:1fr}aside{position:static;height:auto}.g2,.g3,.g4,.g21{grid-template-columns:1fr}main{padding:16px}.eco nav{display:none}}
+</style>
+</head>
+<body>
+
+<header class="eco">
+  <div class="logo"><i>Т</i>Т·Образование</div>
+  <nav>
+    <a>Мероприятия</a><a>Практикум</a><a class="on">Курсы и отборы</a><a>Кабинет</a>
+  </nav>
+  <div class="sp"></div>
+  <span class="tag">общая шапка · команда 4</span>
+  <button class="bell" onclick="toast('Центр уведомлений — в кабинете команды 4')">🔔<b>2</b></button>
+  <div class="ava" id="ava">АС</div>
+</header>
+
+<div class="shell">
+  <aside>
+    <div class="prod">Курсы и отборы</div>
+    <div class="lbl">Роль (для прототипа)</div>
+    <div class="roles" id="roles"></div>
+    <div class="lbl">Экраны</div>
+    <div class="menu" id="menu"></div>
+    <div class="note">Прототип-набросок команды 3. Данные вымышленные. Переключатель «Состояние» сверху показывает загрузку, пустой экран и сбой соседнего сервиса.</div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <div class="crumbs" id="crumbs"></div>
+      <span class="muted sm">Состояние:</span>
+      <div class="seg" id="states"></div>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const S = { role:'cand', screen:'c1', state:'data', answer:{}, wave:null, applied:false, published:false, score:{a:null,b:null}, tab:'all', mevOk:true };
+
+const ROLES = {
+  cand:{name:'Кандидат', ava:'АС', screens:[
+    ['c1','Страница отбора'],['c2','Мой путь по отбору'],['c3','Анкета'],['c4','Тест'],['c5','Запись на очный этап'],['c6','Итог отбора']]},
+  org:{name:'Организатор', ava:'ИО', screens:[
+    ['o1','Мои отборы'],['o2','Конструктор этапов'],['o3','Результаты и допуск'],['o4','Очный этап: волны'],['o5','Воронка и передача']]},
+  rev:{name:'Проверяющий', ava:'ПП', screens:[['r1','Очередь работ'],['r2','Проверка работы']]},
+  auth:{name:'Автор курса', ava:'АК', screens:[['a1','Конструктор курса'],['a2','Проверка заданий']]},
+};
+const STATES=[['data','Данные'],['loading','Загрузка'],['empty','Пусто'],['error','Сбой сервиса']];
+
+const SEL = 'Проектный практикум 2026/27 — весенний набор';
+
+/* ---------- утилиты ---------- */
+const $=id=>document.getElementById(id);
+function go(screen, role){ if(role) S.role=role; S.screen=screen; S.state='data'; render(); window.scrollTo(0,0); }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2600); }
+function dialog(html){ $('dlg').innerHTML=html; $('ov').classList.add('on'); }
+function closeDlg(){ $('ov').classList.remove('on'); }
+function sheet(html){ $('sheet').innerHTML=html; $('sheet').classList.add('on'); }
+function closeSheet(){ $('sheet').classList.remove('on'); }
+$('ov').onclick=e=>{ if(e.target.id==='ov') closeDlg(); };
+const badge=(t,c='gray')=>`<span class="badge b-${c}">${t}</span>`;
+const alert=(kind,title,text,extra='')=>`<div class="alert a-${kind}"><div class="ic">${{info:'i',warn:'!',err:'×',ok:'✓'}[kind]}</div><div style="flex:1"><b>${title}</b><div class="muted" style="color:inherit;opacity:.85">${text}</div>${extra}</div></div>`;
+
+/* ---------- состояния ---------- */
+function loadingView(){
+  return `<div class="sk" style="height:30px;width:45%;margin-bottom:10px"></div>
+  <div class="sk" style="height:16px;width:30%;margin-bottom:24px"></div>
+  <div class="grid g3">${'<div class="card"><div class="sk" style="height:14px;width:60%;margin-bottom:12px"></div><div class="sk" style="height:28px;width:40%"></div></div>'.repeat(3)}</div>
+  <div class="card" style="margin-top:16px">${'<div class="sk" style="height:18px;margin-bottom:14px"></div>'.repeat(5)}</div>`;
+}
+const EMPTY={
+  c1:['🔍','Отбор не найден','Возможно, ссылка устарела. Посмотрите открытые отборы в каталоге.','Открыть каталог'],
+  c2:['📋','Вы пока не подали заявку','Подайте заявку, и здесь появятся этапы отбора и их статусы.','Перейти к отбору'],
+  c3:['📝','В этом отборе нет анкеты','Организатор не добавил вопросы — этап анкеты пропускается.','К моему пути'],
+  c4:['⏳','Тест ещё не открыт','Этап откроется 20 января в 10:00. Мы пришлём уведомление.','К моему пути'],
+  c5:['📍','Площадок пока нет','Когда организатор добавит первую волну, придёт уведомление и здесь можно будет записаться.','Подписаться на уведомление'],
+  c6:['🕒','Итоги ещё не опубликованы','Результаты публикуются для всех кандидатов одновременно.','К моему пути'],
+  o1:['✨','У вас пока нет отборов','Создайте первый отбор или начните с шаблона.','Создать отбор'],
+  o2:['🧩','Этапов пока нет','Добавьте анкету, экзамен или очный этап. Порядок можно менять, сроки могут пересекаться.','Добавить этап'],
+  o3:['📊','Результатов пока нет','Результаты появятся после окончания первого этапа.','Настроить этапы'],
+  o4:['📍','Волн пока нет','Задайте общий период, а площадки и лимиты добавьте ближе к дате.','Добавить волну'],
+  o5:['📉','Воронка пуста','Пока ни один кандидат не подал заявку.','Поделиться ссылкой'],
+  r1:['☕','Очередь пуста','Все работы проверены. Новые появятся здесь автоматически.','Обновить'],
+  r2:['☕','Работа не выбрана','Возьмите работу из очереди.','К очереди'],
+  a1:['📚','В курсе пока нет глав','Главу можно открыть слушателям, когда в ней есть хотя бы один урок.','Добавить главу'],
+  a2:['☕','Нет работ на проверке','Когда слушатели сдадут задания, они появятся здесь.','Обновить'],
+};
+function emptyView(id){ const e=EMPTY[id]; return `<div class="empty"><div class="ei">${e[0]}</div><h2>${e[1]}</h2><p class="muted" style="max-width:420px;margin:0 auto 16px">${e[2]}</p><button class="btn btn-o" onclick="toast('Действие в прототипе')">${e[3]}</button></div>`; }
+function errorView(id){
+  const deps={c1:'Единый аккаунт',c3:'Единый аккаунт (профиль)',c5:'Мероприятия',o4:'Мероприятия',o5:'Проектный практикум',c6:'Проектный практикум'};
+  const svc=deps[id]||'Сервис курсов и отборов';
+  return alert('err',`Сервис «${svc}» сейчас не отвечает`,'Остальная часть страницы работает. Данные, зависящие от этого сервиса, временно недоступны — попробуйте обновить через минуту.',`<div style="margin-top:10px"><button class="btn btn-o btn-sm" onclick="S.state='data';render();toast('Данные загружены')">Повторить</button></div>`)
+    + `<div style="opacity:.55;pointer-events:none">${SCREENS[id]()}</div>`;
+}
+
+/* ---------- КАНДИДАТ ---------- */
+const SCREENS={};
+SCREENS.c1=()=>`
+  <div class="row wrap" style="margin-bottom:8px">${badge('Приём открыт','green')}${badge('до 15 января 23:59','out')}</div>
+  <h1>${SEL}</h1>
+  <p class="sub">Отбор в команды практикума экосистемы Т-Образования. Организатор: Ирина Орлова</p>
+  <div class="grid g21">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <h2>О программе</h2>
+        <p class="muted" style="margin:0">Полгода командной работы над продуктом экосистемы с менторами компании. Команды по 6 человек: бэкенд, фронтенд, аналитика и дизайн.</p>
+      </div>
+      <div class="card">
+        <h2>Этапы отбора</h2>
+        <div class="tabs" id="roleTabs">
+          ${['Все направления','Java / .NET','Фронтенд','Аналитик','Дизайнер'].map((t,i)=>`<button class="${i==0?'on':''}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${t}</button>`).join('')}
+        </div>
+        ${[['1','Анкета','10 января – 15 января','Можно редактировать до конца отбора'],
+           ['2','Тест по направлению','12 января – 20 января','Одна попытка, автопроверка'],
+           ['•','Решение о допуске','до 25 января','Результаты публикуются всем одновременно'],
+           ['3','Очный этап','1 – 10 февраля','Выбор площадки или онлайн-волны']].map(s=>`
+          <div class="row" style="padding:10px 0;border-bottom:1px solid var(--border)">
+            <div class="sc" style="width:30px;height:30px;font-size:13px">${s[0]}</div>
+            <div style="flex:1"><b>${s[1]}</b><div class="muted sm">${s[3]}</div></div>
+            <div class="sm muted">${s[2]}</div>
+          </div>`).join('')}
+        <p class="muted sm" style="margin:12px 0 0">Задания станут доступны после подачи заявки, когда наступит срок этапа.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="position:sticky;top:80px">
+        ${S.applied?alert('ok','Заявка подана','Этапы открыты на странице «Мой путь».'):''}
+        <div class="muted sm">Приём заявок</div><div style="font-weight:600;margin-bottom:12px">10 января – 15 января</div>
+        <div class="muted sm">Направлений</div><div style="font-weight:600;margin-bottom:16px">4</div>
+        ${S.applied?`<button class="btn btn-p" style="width:100%" onclick="go('c2')">Мой путь по отбору</button>`
+          :`<button class="btn btn-p" style="width:100%" onclick="apply()">Подать заявку</button>`}
+        <button class="btn btn-g" style="width:100%;margin-top:8px" onclick="toast('Вы подписаны на анонсы этого отбора')">🔔 Подписаться на анонсы</button>
+        <div class="sep"></div>
+        <div class="muted sm">Анкета заполнится данными из вашего профиля в едином аккаунте.</div>
+      </div>
+    </div>
+  </div>`;
+function apply(){
+  dialog(`<h2>Подать заявку?</h2><p class="muted">После подачи откроются этапы, доступные по срокам. Заявку можно отозвать, но подать повторно в этот отбор будет нельзя.</p>
+  <div class="field"><label>Желаемое направление</label><select><option>Дизайнер</option><option>Фронтенд</option><option>Аналитик</option><option>Java / .NET</option></select></div>
+  <div class="row"><button class="btn btn-o" onclick="closeDlg()">Отмена</button><button class="btn btn-p" onclick="S.applied=true;closeDlg();toast('Заявка подана. Уведомление отправлено в кабинет');go('c2')">Подать заявку</button></div>`);
+}
+
+SCREENS.c2=()=>{
+  const st=[
+    ['done','✓','Заявка подана','10 января, 14:32',badge('Готово','green'),''],
+    ['done','✓','Анкета','до 15 января',badge('Заполнена','green'),`<button class="btn btn-o btn-sm" onclick="go('c3')">Редактировать</button>`],
+    ['done','✓','Тест по направлению','до 20 января',badge('Сдан · 42 из 50','green'),''],
+    [S.published?'done':'cur',S.published?'✓':'…','Решение о допуске','до 25 января',S.published?badge('Допущена','green'):badge('Ждёт результатов','amber'),''],
+    [S.published?'cur':'','3','Очный этап','1 – 10 февраля',S.published?badge('Выберите площадку','yellow'):badge('Недоступен','gray'),S.published?`<button class="btn btn-p btn-sm" onclick="go('c5')">Записаться</button>`:''],
+  ];
+  return `<h1>Мой путь по отбору</h1><p class="sub">${SEL} · направление «Дизайнер»</p>
+  ${S.published?alert('ok','Вы допущены к очному этапу','Выберите удобную площадку — места занимаются в порядке записи.'):alert('info','Решение о допуске ещё не опубликовано','Результаты публикуются для всех кандидатов одновременно, не позже 25 января. Мы пришлём уведомление.')}
+  ${alert('warn','Изменились сроки','Очный этап перенесён с 25 января на 1–10 февраля. Изменено 12 января организатором.')}
+  <div class="grid g21"><div class="card"><div class="steps">
+    ${st.map(s=>`<div class="step ${s[0]}"><div class="sc">${s[1]}</div><div><b>${s[2]}</b><div class="muted sm">${s[3]}</div><div style="margin-top:6px">${s[5]}</div></div><div>${s[4]}</div></div>`).join('')}
+  </div></div>
+  <div class="card"><h3>Прогресс</h3><div class="progress" style="margin:10px 0"><i style="width:${S.published?80:60}%"></i></div><div class="muted sm">${S.published?4:3} из 5 шагов</div><div class="sep"></div>
+  <h3>Прототип</h3><p class="muted sm">Опубликуйте допуск в роли организатора, чтобы увидеть следующий шаг.</p><button class="btn btn-o btn-sm" onclick="go('o3','org')">Перейти к организатору</button>
+  <div class="sep"></div><button class="btn btn-g btn-sm" style="color:var(--destructive)" onclick="dialog('<h2>Отозвать заявку?</h2><p class=muted>Повторно подать заявку в этот отбор будет нельзя.</p><div class=row><button class=\\'btn btn-o\\' onclick=closeDlg()>Отмена</button><button class=\\'btn btn-d\\' onclick=closeDlg()>Отозвать</button></div>')">Отозвать заявку</button></div></div>`;
+};
+
+SCREENS.c3=()=>`
+  <div class="row between"><div><h1>Анкета</h1><p class="sub">Можно возвращаться и исправлять ответы до 15 января</p></div><span class="muted sm" id="saved">✓ Сохранено 14:35</span></div>
+  <div class="grid g21"><div class="card">
+    <h2>Из профиля единого аккаунта</h2>
+    <div class="grid g2">
+      <div class="field"><label>Фамилия и имя</label><input class="input" readonly value="Смирнова Алина"><span class="hint">Изменить можно в профиле</span></div>
+      <div class="field"><label>Почта</label><input class="input" readonly value="alina.test@example.com"></div>
+      <div class="field"><label>Вуз</label><input class="input" readonly value="Тестовый университет"></div>
+      <div class="field"><label>Курс</label><input class="input" readonly value="3"></div>
+    </div>
+    <div class="sep"></div>
+    <h2>Вопросы организатора</h2>
+    <div class="field"><label>Желаемая роль в команде *</label><select oninput="saved()"><option>Продуктовый дизайнер</option><option>Фронтенд</option><option>Аналитик</option></select></div>
+    <div class="field"><label>Ссылка на портфолио *</label><input class="input bad" placeholder="https://" oninput="this.classList.remove('bad');this.nextElementSibling.remove();saved()"><span class="err">Укажите ссылку, начинающуюся с https://</span></div>
+    <div class="field"><label>Почему вам интересен практикум?</label><textarea oninput="saved()">Хочу поработать в настоящей продуктовой команде…</textarea><span class="hint">До 1000 символов</span></div>
+    <div class="row"><button class="btn btn-p" onclick="toast('Анкета отправлена. Исправить можно до 15 января');go('c2')">Отправить анкету</button><button class="btn btn-o" onclick="toast('Черновик сохранён')">Сохранить черновик</button></div>
+  </div>
+  <div class="card"><h3>Заполнено</h3><div class="progress" style="margin:10px 0"><i style="width:67%"></i></div><div class="muted sm">2 из 3 обязательных полей</div></div></div>`;
+function saved(){ const s=$('saved'); if(s){ s.textContent='Сохранение…'; setTimeout(()=>s.textContent='✓ Сохранено только что',600);} }
+
+SCREENS.c4=()=>{
+  const q=[['Какой принцип нарушен, если у кнопки нет состояния фокуса?',['Иерархия','Доступность','Близость','Контраст'],false],
+           ['Выберите все артефакты этапа исследования',['Интервью','Персоны','Прототип','CJM'],true]];
+  return `<div class="row between"><div><h1>Тест: дизайнер</h1><p class="sub">Одна попытка · 2 из 20 вопросов показаны в прототипе</p></div>
+  <div class="card" style="padding:10px 16px"><div class="muted sm">Осталось</div><div style="font-weight:700;font-size:18px">38:12</div></div></div>
+  <div class="progress" style="margin-bottom:20px"><i style="width:10%"></i></div>
+  ${q.map((x,i)=>`<div class="card" style="margin-bottom:16px"><div class="muted sm">Вопрос ${i+1} · ${x[2]?'несколько ответов · частичный балл':'один ответ'} · 5 баллов</div><h3 style="margin:6px 0 14px">${x[0]}</h3>
+   ${x[1].map((o,j)=>`<div class="opt ${(S.answer[i]||[]).includes(j)?'on':''}" onclick="pick(${i},${j},${x[2]})"><div class="${x[2]?'box':'dot'}"></div>${o}</div>`).join('')}</div>`).join('')}
+  <div class="row"><button class="btn btn-p" onclick="dialog('<h2>Завершить тест?</h2><p class=muted>Попытка одна — изменить ответы после отправки нельзя. Отвечено 2 из 20.</p><div class=row><button class=\\'btn btn-o\\' onclick=closeDlg()>Вернуться</button><button class=\\'btn btn-p\\' onclick=\\'closeDlg();toast(&quot;Тест отправлен&quot;);go(&quot;c2&quot;)\\'>Завершить</button></div>')">Завершить тест</button><span class="muted sm">Ответы сохраняются автоматически</span></div>`;
+};
+function pick(i,j,multi){ let a=S.answer[i]||[]; if(multi){ a=a.includes(j)?a.filter(x=>x!==j):[...a,j]; } else a=[j]; S.answer[i]=a; render(); }
+
+SCREENS.c5=()=>{
+  const W=[['w1','Волна 1 · Кремлёвская, 35','1 февраля, 10:00','40',3],['w2','Волна 1 · Технопарк','1 февраля, 10:00','30',0],['w3','Волна 2 · Кремлёвская, 35','5 февраля, 14:00','40',17],['w4','Онлайн-волна','3 февраля, 12:00','100',62]];
+  return `<h1>Запись на очный этап</h1><p class="sub">Выберите одну площадку. Записаться повторно на другую волну можно до 30 января.</p>
+  <div class="grid g2">${W.map(w=>`<div class="wave ${S.wave===w[0]?'on':''} ${w[4]==0?'full':''}" onclick="${w[4]==0?'':`S.wave='${w[0]}';render()`}">
+    <div class="row between"><b>${w[1]}</b>${w[4]==0?badge('Мест нет','red'):w[4]<5?badge(`Осталось ${w[4]}`,'amber'):badge(`Свободно ${w[4]}`,'green')}</div>
+    <div class="muted" style="margin-top:6px">${w[2]} · лимит ${w[3]}</div></div>`).join('')}</div>
+  <div class="row" style="margin-top:20px"><button class="btn btn-p" ${S.wave?'':'disabled'} onclick="toast('Вы записаны. Событие добавлено в календарь кабинета');go('c6')">Записаться</button><span class="muted sm">Запись создаётся в сервисе «Мероприятия», в день этапа — отметка на входе</span></div>`;
+};
+SCREENS.c6=()=>`
+  <div class="card" style="text-align:center;padding:48px 24px;max-width:640px;margin:0 auto">
+    <div style="width:64px;height:64px;border-radius:50%;background:var(--primary);display:grid;place-items:center;margin:0 auto 16px;font-size:28px">🎉</div>
+    <h1>Вы прошли отбор</h1>
+    <p class="muted">${SEL} · направление «Дизайнер»</p>
+    <div class="grid g3" style="margin:24px 0;text-align:left">
+      <div class="card"><div class="muted sm">Тест</div><b>42 / 50</b></div>
+      <div class="card"><div class="muted sm">Очный этап</div><b>Явка отмечена</b></div>
+      <div class="card"><div class="muted sm">Статус</div>${badge('Ждёт зачисления','amber')}</div>
+    </div>
+    ${alert('info','Что дальше','Список прошедших передан в «Проектный практикум». Куратор распределит команды — проект появится в вашем кабинете.')}
+    <button class="btn btn-o" onclick="toast('Переход в продукт «Проектный практикум»')">Открыть практикум</button>
+  </div>`;
+
+/* ---------- ОРГАНИЗАТОР ---------- */
+SCREENS.o1=()=>`
+  <div class="row between"><div><h1>Мои отборы</h1><p class="sub">Отборы, где вы создатель или сотрудник</p></div><div class="row"><button class="btn btn-o" onclick="toast('Выбор шаблона')">Из шаблона</button><button class="btn btn-p" onclick="go('o2')">+ Создать отбор</button></div></div>
+  <div class="grid g4" style="margin-bottom:16px">
+    ${[['Активных','2'],['Кандидатов','186'],['На проверке','24'],['Ждут решения','80']].map(k=>`<div class="card"><div class="muted sm">${k[0]}</div><div class="kpi">${k[1]}</div></div>`).join('')}
+  </div>
+  <div class="tbl"><table><tr><th>Отбор</th><th>Статус</th><th>Приём</th><th>Кандидатов</th><th>Сотрудники</th><th></th></tr>
+  ${[[SEL,badge('Идёт','green'),'10–15 янв','128','3'],['Летняя школа аналитиков',badge('Черновик','gray'),'—','0','1'],['Курс по React — набор',badge('Идёт','green'),'1–20 дек','58','2'],['Осенний практикум 2025',badge('Завершён','b-out'.slice(2)),'архив','201','4']].map(r=>`
+   <tr style="cursor:pointer" onclick="go('o3')"><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td style="text-align:right">⋯</td></tr>`).join('')}
+  </table></div>`;
+
+SCREENS.o2=()=>`
+  <div class="row between"><div><h1>Конструктор этапов</h1><p class="sub">${SEL}</p></div><div class="row"><button class="btn btn-o" onclick="toast('Сохранено как шаблон')">Сохранить как шаблон</button><button class="btn btn-p" onclick="toast('Изменения сохранены. Участники и организаторы получат уведомление о новых сроках')">Сохранить</button></div></div>
+  ${alert('warn','Отбор уже идёт','Задания начатых этапов нельзя менять. Ошибочное задание можно только обнулить для всех.')}
+  <div class="grid g21"><div>
+    ${[['Анкета','8 вопросов из библиотеки','10 – 15 янв',badge('Идёт','green'),''],
+       ['Тест по направлению','4 варианта по ролям · 50 баллов','12 – 20 янв',badge('Идёт','green'),''],
+       ['Решение о допуске','Организатор загружает «прошёл / не прошёл»','до 25 янв',badge('Ожидает','amber'),'gate'],
+       ['Очный этап','3 волны · очно и онлайн','1 – 10 фев',badge('Запланирован','gray'),'']].map(s=>`
+      <div class="stage ${s[4]}"><span class="handle">⋮⋮</span><div><div class="row"><b>${s[0]}</b>${s[4]?badge('промежуточный','out'):''}</div><div class="muted sm">${s[1]} · ${s[2]}</div></div><div class="row">${s[3]}<button class="btn btn-g btn-sm" onclick="stageSheet('${s[0]}')">Настроить</button></div></div>`).join('')}
+    <button class="btn btn-o" style="width:100%;border-style:dashed" onclick="dialog('<h2>Добавить этап</h2>'+['Анкета','Экзамен','Решение о допуске','Очный этап'].map(t=>'<div class=opt onclick=closeDlg()><div class=dot></div>'+t+'</div>').join(''))">+ Добавить этап</button>
+  </div>
+  <div class="card"><h3>Сроки</h3><p class="muted sm">Сроки этапов могут пересекаться — анкету и тест можно проходить параллельно.</p>
+    <div style="font-size:12px">
+    ${[['Анкета',0,40],['Тест',15,45],['Допуск',60,12],['Очный',75,25]].map(b=>`<div style="margin:8px 0"><div class="muted">${b[0]}</div><div style="background:var(--muted);height:10px;border-radius:5px;position:relative"><i style="position:absolute;left:${b[1]}%;width:${b[2]}%;height:100%;background:${b[0]=='Допуск'?'#a1a1aa':'var(--primary)'};border-radius:5px"></i></div></div>`).join('')}
+    </div></div></div>`;
+function stageSheet(n){
+  sheet(`<div class="row between"><h2 style="margin:0">${n}</h2><button class="btn btn-g btn-sm" onclick="closeSheet()">✕</button></div><p class="muted sm">Настройки этапа</p>
+  <div class="field"><label>Открытие</label><input class="input" value="12.01.2027 10:00"></div>
+  <div class="field"><label>Закрытие</label><input class="input" value="20.01.2027 23:59"></div>
+  <div class="field"><label>Что видит кандидат после этапа</label><select><option>Только «прошёл / не прошёл»</option><option>Баллы</option><option>Баллы и правильные ответы</option></select></div>
+  <div class="field"><label>Частичный ответ</label><select><option>Баллы пропорционально верным вариантам</option><option>Только полностью верный ответ</option></select></div>
+  <div class="field"><label>Вопросы</label><input class="input" placeholder="Поиск в библиотеке…"><span class="hint">⚠ Похожий вопрос уже есть: «Почему вам интересен практикум?» — использовать его?</span></div>
+  <button class="btn btn-p" onclick="closeSheet();toast('Этап сохранён')">Сохранить</button>`);
+}
+
+SCREENS.o3=()=>{
+  const C=[['C-0142','Смирнова Алина','Дизайнер','✓','42/50','—'],['C-0143','Иванов Пётр','Java','✓','35/50','—'],['C-0147','Кузнецова Мария','Аналитик','✓','47/50','—'],['C-0151','Соколов Дмитрий','Фронтенд','—','0/50','—'],['C-0156','Попова Ольга','Дизайнер','✓','28/50','—']];
+  return `<div class="row between"><div><h1>Результаты и допуск</h1><p class="sub">Этап «Решение о допуске» · ${SEL}</p></div>
+  <div class="row"><button class="btn btn-o" onclick="toast('Файл results_2027-01-21.xlsx выгружен')">⬇ Выгрузить результаты</button><button class="btn btn-o" onclick="upload()">⬆ Загрузить решения</button></div></div>
+  ${S.published?alert('ok','Решения опубликованы','Все 128 кандидатов видят результат. Допущенным отправлено уведомление о записи на очный этап.')
+   :alert('info','Как это работает','Выгрузите результаты, примите решение по каждому кандидату у себя (Excel или своя система) и загрузите файл. Кандидаты увидят решения только после публикации — всем одновременно.')}
+  <div class="row" style="margin-bottom:12px"><input class="input" style="max-width:280px" placeholder="Поиск по имени или ID"><select style="max-width:180px"><option>Все направления</option></select><div style="flex:1"></div><span class="muted sm">Загружено решений: <b>128 из 128</b></span></div>
+  <div class="tbl"><table><tr><th>ID</th><th>Кандидат</th><th>Направление</th><th>Анкета</th><th>Тест</th><th>Решение</th></tr>
+  ${C.map((c,i)=>`<tr><td class="muted">${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td>${c[3]}</td><td>${c[4]}</td><td>${i==3?badge('Не прошёл','red'):badge('Прошёл','green')}</td></tr>`).join('')}
+  </table></div>
+  <div class="row" style="margin-top:16px"><button class="btn btn-p" ${S.published?'disabled':''} onclick="publish()">Опубликовать решения</button><span class="muted sm">${S.published?'Опубликовано 24 января, 18:00':'Публикация необратима для кандидатов — исправления отправляются новым файлом'}</span></div>`;
+};
+function upload(){ dialog(`<h2>Загрузить решения</h2><p class="muted">Файл с колонками ID и «прошёл / не прошёл».</p><div class="empty" style="padding:28px"><div class="ei">📄</div>Перетащите файл или <u>выберите</u></div>
+  ${alert('warn','Проверка файла','2 строки с неизвестным ID: C-9999, C-0000. Они будут пропущены.')}
+  <div class="row"><button class="btn btn-o" onclick="closeDlg()">Отмена</button><button class="btn btn-p" onclick="closeDlg();toast('Загружено 126 решений')">Загрузить</button></div>`); }
+function publish(){ dialog(`<h2>Опубликовать решения?</h2><p class="muted">128 кандидатов одновременно увидят результат: 80 допущены, 48 — нет. Допущенные получат уведомление о записи на очный этап. Другие организаторы отбора тоже получат уведомление.</p>
+  <div class="row"><button class="btn btn-o" onclick="closeDlg()">Отмена</button><button class="btn btn-p" onclick="S.published=true;closeDlg();render();toast('Решения опубликованы')">Опубликовать</button></div>`); }
+
+SCREENS.o4=()=>`
+  <div class="row between"><div><h1>Очный этап: волны</h1><p class="sub">Общий период 1–10 февраля · допущено 80 кандидатов</p></div><button class="btn btn-p" onclick="waveDlg()">+ Добавить волну</button></div>
+  ${alert('info','Связь с «Мероприятиями»','Каждая волна создаёт закрытое мероприятие и приглашает допущенных. Явка возвращается сюда автоматически.')}
+  <div class="tbl"><table><tr><th>Волна</th><th>Дата</th><th>Площадка</th><th>Записано</th><th>Проверяющие</th><th>Явка</th></tr>
+  ${[['Волна 1','1 фев, 10:00','Кремлёвская, 35','37 / 40','4 ✓','—'],['Волна 1','1 фев, 10:00','Технопарк','30 / 30','4 ✓','—'],['Онлайн','3 фев, 12:00','Онлайн','38 / 100',`2 ${badge('нужно ещё 2','amber')}`,'—'],['Волна 2','5 фев, 14:00','Кремлёвская, 35','23 / 40',badge('не назначены','red'),'—']].map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}
+  </table></div>
+  <p class="muted sm">У каждой работы два независимых проверяющих — убедитесь, что на каждой волне их хватает.</p>`;
+function waveDlg(){ dialog(`<h2>Новая волна</h2><div class="grid g2"><div class="field"><label>Дата и время</label><input class="input" value="08.02.2027 10:00"></div><div class="field"><label>Лимит мест</label><input class="input" value="40"></div></div>
+  <div class="field"><label>Формат</label><select><option>Очно</option><option>Онлайн</option></select></div><div class="field"><label>Площадка</label><input class="input" value="Кремлёвская, 35, ауд. 1404"></div>
+  <p class="muted sm">Допущенные получат уведомление, что появилась новая площадка.</p><div class="row"><button class="btn btn-o" onclick="closeDlg()">Отмена</button><button class="btn btn-p" onclick="closeDlg();toast('Волна создана, мероприятие создано в «Мероприятиях»')">Создать</button></div>`); }
+
+SCREENS.o5=()=>`
+  <h1>Воронка и передача в практикум</h1><p class="sub">${SEL}</p>
+  <div class="grid g21"><div class="card funnel"><h2>Воронка</h2>
+    ${[['Подали заявку',186,100],['Заполнили анкету',171,92],['Сдали тест',140,75],['Допущены к очному',80,43],['Пришли на очный',74,40],['Прошли отбор',40,22]].map((f,i)=>`<div class="row"><div style="width:170px" class="muted sm">${f[0]}</div><div style="flex:1"><div class="bar ${i==5?'dark':''}" style="width:${Math.max(f[2],14)}%">${f[1]}</div></div></div>`).join('')}
+  </div>
+  <div class="card"><h2>Передача в практикум</h2><p class="muted sm">Список 40 прошедших с баллами и желаемой ролью. Практикум сам выбирает, кого зачислить, и возвращает статус.</p>
+   <div class="row between" style="padding:8px 0"><span>Передано</span>${badge('40 · 22 янв','green')}</div>
+   <div class="row between" style="padding:8px 0"><span>Зачислены</span><b>25</b></div>
+   <div class="row between" style="padding:8px 0"><span>Не зачислены</span><b>15</b></div>
+   <div class="sep"></div><button class="btn btn-o" style="width:100%" onclick="toast('Обновлённый список отправлен в практикум')">Отправить обновление</button></div></div>`;
+
+/* ---------- ПРОВЕРЯЮЩИЙ ---------- */
+SCREENS.r1=()=>`
+  <h1>Очередь работ</h1><p class="sub">Очный этап · Волна 1 · проверка анонимная — имена авторов скрыты</p>
+  <div class="tabs">${[['all','Все · 24'],['mine','Мои · 3'],['third','Третья проверка · 2']].map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="S.tab='${t[0]}';render()">${t[1]}</button>`).join('')}</div>
+  <div class="tbl"><table><tr><th>Работа</th><th>Задание</th><th>Оценка 1</th><th>Оценка 2</th><th>Статус</th><th></th></tr>
+  ${[['W-7F3A','Кейс: редизайн формы','—','—',badge('Ждёт проверки','gray')],['W-21C9','Кейс: редизайн формы','✓ сдана','—',badge('Нужна 2-я оценка','amber')],['W-9B04','Кейс: редизайн формы','62 / 100','88 / 100',badge('Расхождение 26%','red')],['W-55D1','Кейс: редизайн формы','74 / 100','80 / 100',badge('Проверена','green')]]
+   .filter((r,i)=>S.tab=='all'||(S.tab=='third'&&i==2)||(S.tab=='mine'&&i<2))
+   .map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td style="text-align:right"><button class="btn btn-o btn-sm" onclick="go('r2')">Взять</button></td></tr>`).join('')}
+  </table></div>
+  <p class="muted sm">Работа уходит третьему проверяющему, если две оценки расходятся больше чем на 20% шкалы. Чужие оценки не видны до вашей.</p>`;
+SCREENS.r2=()=>`
+  <div class="row between"><div><h1>Работа W-21C9</h1><p class="sub">Кейс: редизайн формы · шкала 0–100 · вы — второй проверяющий</p></div>${badge('Взято на проверку','blue')}</div>
+  <div class="grid g21"><div class="card"><h3>Ответ участника</h3><div class="work">Проблема: пользователи бросают форму на шаге с адресом.
+Решение: разбить форму на 3 шага, автоподстановка адреса, сохранение черновика…</div>
+   <div class="row" style="margin-top:12px"><span class="ico">📎</span><span>maket_v2.pdf · 3,4 МБ</span><button class="btn btn-g btn-sm">Открыть</button></div></div>
+  <div class="card"><h3>Оценка</h3>
+   <div class="field"><label>Балл (0–100)</label><input class="input" id="sc" type="number" placeholder="Например, 75"></div>
+   <div class="field"><label>Комментарий</label><textarea placeholder="Необязательно"></textarea></div>
+   <button class="btn btn-p" style="width:100%" onclick="rate()">Отправить оценку</button>
+   <p class="muted sm">Оценку первого проверяющего вы не видите — проверка независимая.</p></div></div>`;
+function rate(){ const v=+$('sc').value; if(!$('sc').value){ $('sc').classList.add('bad'); toast('Укажите балл'); return; }
+  const first=60, diff=Math.abs(v-first);
+  dialog(diff>20?`<h2>Оценки разошлись</h2><p class="muted">Разница с первой оценкой — ${diff}% шкалы (порог 20%). Работа передана третьему проверяющему, он примет итоговое решение.</p><div class="row"><button class="btn btn-p" onclick="closeDlg();go('r1')">К очереди</button></div>`
+   :`<h2>Оценка принята</h2><p class="muted">Оценки сходятся — итог по работе зафиксирован.</p><div class="row"><button class="btn btn-p" onclick="closeDlg();go('r1')">К очереди</button></div>`); }
+
+/* ---------- АВТОР КУРСА ---------- */
+SCREENS.a1=()=>`
+  <div class="row between"><div><div class="row" style="margin-bottom:6px">${badge('Синхронный','out')}${badge('По приглашению','out')}</div><h1>Курс «React для практикума»</h1><p class="sub">Вы — редактор: настраиваете главы и даты. Авторы наполняют уроки и проверяют задания.</p></div>
+  <div class="row"><button class="btn btn-o" onclick="toast('Загрузите список почт или ID профилей')">Пригласить слушателей</button><button class="btn btn-p" onclick="toast('Глава добавлена')">+ Глава</button></div></div>
+  ${[['Глава 1. Основы','открыта 1 фев · без даты закрытия',badge('Открыта','green'),[['📄','Компоненты и пропсы','Текст'],['▶','Видео: состояние','Видео'],['✎','Задание: карточка курса','Ручная проверка · 3 попытки · до 14 фев']]],
+     ['Глава 2. Работа с API','откроется 15 фев · закроется 1 мар',badge('Запланирована','gray'),[['🧪','Тест: fetch и ошибки','Автопроверка · частичный балл']]],
+     ['Глава 3. Тестирование','даты не заданы',badge('Нельзя открыть: нет уроков','red'),[]]].map(c=>`
+   <div class="chapter"><header><span class="handle">⋮⋮</span><div style="flex:1"><b>${c[0]}</b><div class="muted sm">${c[1]}</div></div>${c[2]}<button class="btn btn-g btn-sm" onclick="toast('Настройки главы: даты, ограничения')">⚙</button></header>
+   ${c[3].length?c[3].map(l=>`<div class="lesson"><span class="handle">⋮⋮</span><span class="ico">${l[0]}</span><div style="flex:1">${l[1]}<div class="muted sm">${l[2]}</div></div><button class="btn btn-g btn-sm">Изменить</button></div>`).join('')
+     :`<div class="lesson muted" style="justify-content:center;padding:18px">Добавьте хотя бы один урок, чтобы главу можно было открыть</div>`}
+   <div class="lesson"><button class="btn btn-g btn-sm" onclick="toast('Новый урок: текст, видео, файл или задание')">+ Урок</button></div></div>`).join('')}`;
+SCREENS.a2=()=>`
+  <h1>Проверка заданий</h1><p class="sub">Общий список работ на проверке по курсу</p>
+  <div class="tbl"><table><tr><th>Слушатель</th><th>Задание</th><th>Попытка</th><th>Сдано</th><th>Статус</th><th></th></tr>
+  ${[['Смирнова Алина','Карточка курса','1 из 3','10 фев',badge('На проверке','gray'),'Взять'],['Иванов Пётр','Карточка курса','2 из 3','11 фев',badge('Взято: вы','blue'),'Открыть'],['Попова Ольга','Карточка курса','3 из 3','9 фев',badge('Возвращено','amber'),'—'],['Кузнецова Мария','Карточка курса','1 из 3','8 фев',badge('Принято · 9/10','green'),'—']].map(r=>`<tr>${r.slice(0,5).map(x=>`<td>${x}</td>`).join('')}<td style="text-align:right">${r[5]=='—'?'':`<button class="btn btn-o btn-sm" onclick="reviewDlg()">${r[5]}</button>`}</td></tr>`).join('')}
+  </table></div><p class="muted sm">После «Взять» участник больше не может изменить ответ. После дедлайна оставшиеся попытки сгорают.</p>`;
+function reviewDlg(){ dialog(`<h2>Карточка курса · Алина С.</h2><div class="work">https://github.com/test-alina/card · обновлено 10 фев, 18:20</div>
+  <div class="field" style="margin-top:12px"><label>Балл (0–10)</label><input class="input" value="7"></div><div class="field"><label>Причина возврата / комментарий</label><textarea>Нет состояния загрузки</textarea></div>
+  <div class="row"><button class="btn btn-o" onclick="closeDlg();toast('Возвращено на доработку · осталось 2 попытки')">Вернуть</button><button class="btn btn-p" onclick="closeDlg();toast('Работа принята')">Принять</button></div>`); }
+
+/* ---------- рендер ---------- */
+function render(){
+  const R=ROLES[S.role];
+  $('ava').textContent=R.ava;
+  $('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<button class="${k==S.role?'on':''}" onclick="go(ROLES['${k}'].screens[0][0],'${k}')">${v.name}</button>`).join('');
+  $('menu').innerHTML=R.screens.map((s,i)=>`<a class="${s[0]==S.screen?'on':''}" onclick="go('${s[0]}')"><span>${i+1}</span>${s[1]}</a>`).join('');
+  $('states').innerHTML=STATES.map(s=>`<button class="${s[0]==S.state?'on':''}" onclick="S.state='${s[0]}';render()">${s[1]}</button>`).join('');
+  const title=R.screens.find(s=>s[0]==S.screen)[1];
+  $('crumbs').innerHTML=`Курсы и отборы / ${R.name} / <b>${title}</b>`;
+  $('view').innerHTML = S.state=='loading'?loadingView():S.state=='empty'?emptyView(S.screen):S.state=='error'?errorView(S.screen):SCREENS[S.screen]();
+}
+render();
+</script>
+</body>
+</html>

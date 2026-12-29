@@ -1,0 +1,418 @@
+openapi: 3.1.0
+info:
+  title: Мероприятия и Курсы и отборы, межсервисный контракт
+  version: 0.3.0
+  description: |
+    Межсервисный контракт между продуктом 1 («Мероприятия», К1) и продуктом 3 («Курсы и отборы», К3)
+    для проведения очных и онлайн-волн очного этапа отбора, приглашения кандидатов, синхронизации явки
+    и отбора пришедших участников для закрытых курсов.
+   
+   
+servers:
+  - url: http://localhost:8081
+    description: Сервис «Мероприятия» (К1), локально
+
+security:
+  - serviceBearerAuth: []
+tags:
+  - name: К3 -> К1
+    description: Поток данных из «Курсов и отборов» (К3) в «Мероприятия» (К1) — создание закрытых волн и списки приглашенных кандидатов
+  - name: К1 -> К3
+    description: Поток данных из «Мероприятий» (К1) в «Курсы и отборы» (К3) — актуальные параметры волн и отчет о посещаемости
+
+paths:
+  /api/v1/integrations/courses/events:
+    post:
+      tags: [К3 -> К1]
+      summary: Создать закрытую волну (очную или онлайн)
+      description: "Создает **закрытое** мероприятие очного этапа отбора: `registrationMode` всегда `INVITE_ONLY`, в каталоге оно не показывается. Прошедших этап приглашают отдельным методом."
+      operationId: createCoursesEvent
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntegrationEventCreate'}
+            example: {organizerUserId: 7d2e3f4a-1b2c-4d3e-8f90-a1b2c3d4e5f6, externalId: selection42-onsite, parentExternalId: selection42, title: 'Очный этап отбора в практикум', description: 'Собеседование и командная задача', type: OTHER, format: OFFLINE, location: {address: 'ИТИС КФУ, ауд. 1101', city: Казань}, startsAt: '2026-12-14T09:00:00Z', endsAt: '2026-12-14T15:00:00Z', capacity: 40, returnUrl: https://courses.ecosystem.local/selections/42}
+      responses:
+        '201':
+          description: Волна создана
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationEvent'}
+        '200':
+          description: Мероприятие с таким `externalId` уже существует, возвращено без изменений
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationEvent'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+    
+    get:
+      tags: [К1 -> К3]
+      summary: Найти волны отбора или курса
+      description: Возвращает мероприятия, созданные сервисом «Курсы и отборы» (`source=courses`), с фильтрами по `externalId`, `parentExternalId` и статусу.
+      operationId: listCoursesEvents
+      parameters:
+        - name: externalId
+          in: query
+          schema: {type: string}
+        - name: parentExternalId
+          in: query
+          schema: {type: string}
+        - name: status
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/EventStatus'}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Страница мероприятий
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationEventPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/integrations/courses/events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [К1 -> К3]
+      summary: Получить волну и ее актуальный статус
+      operationId: getCoursesEvent
+      responses:
+        '200':
+          description: Данные волны
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationEvent'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/integrations/courses/events/{eventId}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [К3 -> К1]
+      summary: Пригласить кандидатов в волну
+      description: |
+        Каждый приглашенный получает уведомление в К4 и **сразу занимает место**. Приглашение действует до
+        `startsAt − 24 ч` (если отправлено позже, до `startsAt`). Если мест не хватило, лишние попадают в лист ожидания
+        (при `waitlistMode≠DISABLED`) либо возвращаются в `skipped` с причиной `NO_FREE_SEATS`.
+        Повторное приглашение уже приглашенного или зарегистрированного пропускается (`skipped`).
+        Метод можно вызывать несколько раз, чтобы добавлять людей.
+      operationId: inviteCoursesUsers
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvitationRequest'}
+            example: {userIds: [0c8f0f6e-7d1a-45a1-8a4a-0f9f4b2d3c11, 4e1a9a2b-6b7c-4d2e-9f10-2a3b4c5d6e7f]}
+      responses:
+        '200':
+          description: Результат приглашения
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvitationResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+  /api/v1/integrations/courses/events/{eventId}/attendance:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [К1 -> К3]
+      summary: Получить список приглашенных с посещаемостью
+      description: "Те же приглашенные, но с отметкой явки. Отбор по `NO_SHOW` видит неявку (отдельный метод отметки неявки не нужен)."
+      operationId: getCoursesAttendance
+      parameters:
+        - name: userId
+          in: query
+          description: Опциональный фильтр по конкретному участнику (`UUID v4`)
+          schema: {type: string, format: uuid}
+        - name: registrationStatus
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/RegistrationStatus'}
+        - name: attendanceStatus
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/AttendanceStatus'}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Отчет о посещаемости
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+
+components:
+  securitySchemes:
+    serviceBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Сервисный токен `service-courses` (Client Credentials Flow, Keycloak).
+  
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string, format: uuid}
+  
+  responses:
+    BadRequest:
+      description: Ошибка валидации (`VALIDATION_ERROR`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Нет или недействителен сервисный токен
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: У сервисного клиента нет нужной роли или scope
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Мероприятие не найдено или создано другим сервисом
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Конфликт. `code`, например, `ORGANIZER_ROLE_REQUIRED`, `EVENT_NOT_PUBLISHED`, `EXTERNAL_ID_CONFLICT`.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ServiceUnavailable:
+      description: Недоступен К4 (проверка пользователя), повторить позже
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: {type: string}
+              message: {type: string}
+
+    EventStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, CANCELLED, COMPLETED]
+
+    RegistrationStatus:
+      type: string
+      enum: [INVITED, REGISTERED, WAITLISTED, CANCELLED, DECLINED, EXPIRED]
+
+    AttendanceStatus:
+      type: string
+      enum: [PENDING, ATTENDED, NO_SHOW]
+
+    Location:
+      type: object
+      required: [address]
+      properties:
+        venueName: {type: string, maxLength: 200}
+        city: {type: string, maxLength: 100}
+        address: {type: string, maxLength: 500}
+        latitude: {type: number, minimum: -90, maximum: 90}
+        longitude: {type: number, minimum: -180, maximum: 180}
+
+    IntegrationEventCreate:
+      type: object
+      required: [organizerUserId, externalId, title, description, format, startsAt, endsAt, capacity]
+      properties:
+        organizerUserId: {type: string, format: uuid, description: Организатор отбора с ролью EVENTS_ORGANIZER, от имени которого создается мероприятие}
+        externalId: {type: string, minLength: 1, maxLength: 100, description: Идентификатор очного этапа отбора в К3}
+        parentExternalId: {type: string, maxLength: 100, description: Например, id отбора или курса в К3}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, minLength: 1, maxLength: 5000}
+        type:
+          type: string
+          enum: [OTHER, CONTEST, DEFENSE, MEETUP]
+          default: OTHER
+        format:
+          type: string
+          enum: [OFFLINE, ONLINE, HYBRID]
+        tags:
+          type: array
+          maxItems: 10
+          items: {type: string}
+        organizerName: {type: string, maxLength: 200}
+        location:
+          description: Обязателен для `OFFLINE` и `HYBRID`
+          $ref: '#/components/schemas/Location'
+        onlineUrl:
+          type: string
+          format: uri
+          description: Обязателен для `ONLINE` и `HYBRID`
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        registrationMode:
+          type: string
+          enum: [INVITE_ONLY]
+          default: INVITE_ONLY
+        waitlistMode:
+          type: string
+          enum: [DISABLED]
+          default: DISABLED
+        registrationStartsAt: {type: string, format: date-time}
+        registrationEndsAt: {type: string, format: date-time}
+        capacity: {type: integer, minimum: 1}
+        returnUrl:
+          type: [string, 'null']
+          format: uri
+          description: Опциональная ссылка возврата из интерфейса К1 обратно на страницу отбора в К3
+
+    IntegrationEvent:
+      type: object
+      required: [id, externalId, status, ownerId, title, type, format, startsAt, endsAt, capacity, registrationMode, url, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        externalId: {type: string}
+        parentExternalId: {type: [string, 'null']}
+        status: {$ref: '#/components/schemas/EventStatus'}
+        ownerId: {type: string, format: uuid}
+        title: {type: string}
+        type: {type: string}
+        format: {type: string}
+        location:
+          oneOf:
+            - $ref: '#/components/schemas/Location'
+            - type: 'null'
+        onlineUrl:
+          type: [string, 'null']
+          format: uri
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        capacity: {type: integer}
+        registrationMode: {type: string, enum: [INVITE_ONLY]}
+        url: {type: string, format: uri-reference, description: Ссылка на мероприятие в интерфейсе «Мероприятий»}
+        returnUrl:
+          type: [string, 'null']
+          format: uri
+        createdAt: {type: string, format: date-time}
+
+    IntegrationEventPage:
+      type: object
+      required: [content, page, size, totalElements]
+      properties:
+        content:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationEvent'}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+
+    InvitationRequest:
+      type: object
+      required: [userIds]
+      properties:
+        userIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, format: uuid}
+
+    InvitationResult:
+      type: object
+      required: [requested, invited, waitlisted, skipped]
+      properties:
+        requested: {type: integer}
+        invited: {type: integer}
+        waitlisted: {type: integer}
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [userId, reason]
+            properties:
+              userId: {type: string, format: uuid}
+              reason:
+                type: string
+                enum: [ALREADY_INVITED, ALREADY_REGISTERED, NO_FREE_SEATS]
+
+    AttendanceRecord:
+      type: object
+      required: [userId, registrationStatus, attendanceStatus]
+      properties:
+        userId: {type: string, format: uuid}
+        registrationStatus: {$ref: '#/components/schemas/RegistrationStatus'}
+        attendanceStatus: {$ref: '#/components/schemas/AttendanceStatus'}
+        checkedInAt: {type: [string, 'null'], format: date-time}
+
+    AttendanceReport:
+      type: object
+      description: Страница записей с метаданными мероприятия.
+      required: [eventId, eventStatus, attendanceFinal, content, page, size, totalElements]
+      properties:
+        eventId: {type: string, format: uuid}
+        eventStatus: {$ref: '#/components/schemas/EventStatus'}
+        attendanceFinal:
+          type: boolean
+          description: '`true`, когда мероприятие завершено и неявки проставлены. До этого данные предварительные.'
+        generatedAt: {type: string, format: date-time}
+        content:
+          type: array
+          items: {$ref: '#/components/schemas/AttendanceRecord'}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}

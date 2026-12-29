@@ -1,0 +1,43 @@
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.0.0">
+  <diagram name="Схема 4. Потоки данных сервиса «Курсы и отборы» (К3) со смежными сервисами" id="04_ecosystem_integrations">
+    <mxGraphModel dx="1200" dy="670" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="670" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="k4_box" value="&lt;b&gt;Единый аккаунт и кабинет (К4)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• Единый вход и регистрация&lt;br&gt;• Роли пользователя&lt;br&gt;• Профиль для анкеты отбора&lt;br&gt;• Уведомления пользователям&lt;br&gt;• Общий календарь дедлайнов и встреч (перенос / отмена)&lt;br&gt;• Сводка «Мои курсы и отборы»&lt;br&gt;• Список доступных курсов в профиле слушателя" style="rounded=1;arcSize=12;dashed=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7C3AED;fontColor=#111827;fontSize=12;align=left;spacingLeft=12;spacingRight=10;" vertex="1" parent="1">
+          <mxGeometry x="24" y="130" width="240" height="315" as="geometry"/>
+        </mxCell>
+        <mxCell id="k3_box" value="&lt;b&gt;Курсы и отборы (К3)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• Конструктор отборов (анкеты, экзамены, этапы, шаблоны)&lt;br&gt;• Конструктор курсов (главы, уроки, синхрон / асинхрон)&lt;br&gt;• Автопроверка тестов и очередь ручной проверки с доработкой&lt;br&gt;• Очный этап: волны и 2–3 анонимных проверяющих&lt;br&gt;• Локальные права на отбор и курс&lt;br&gt;• Публикация допуска и итогов&lt;br&gt;• Обновление явки (1 волна за раз) и статус зачисления" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=2;fontColor=#111827;fontSize=12;align=left;spacingLeft=14;spacingRight=12;" vertex="1" parent="1">
+          <mxGeometry x="456" y="105" width="270" height="365" as="geometry"/>
+        </mxCell>
+        <mxCell id="k1_box" value="&lt;b&gt;Мероприятия (К1)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• Закрытые волны очного этапа (очно и онлайн)&lt;br&gt;• Лимит мест, подтверждение и отмена записи&lt;br&gt;• Отметка и исправление явки&lt;br&gt;• Перенос и отмена волны: календарь и уведомления в К4" style="rounded=1;arcSize=12;dashed=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7C3AED;fontColor=#111827;fontSize=12;align=left;spacingLeft=12;spacingRight=10;" vertex="1" parent="1">
+          <mxGeometry x="946" y="75" width="230" height="175" as="geometry"/>
+        </mxCell>
+        <mxCell id="k2_box" value="&lt;b&gt;Проектный практикум (К2)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• Прием полного списка прошедших отбор&lt;br&gt;• Решение о зачислении&lt;br&gt;• Распределение по командам" style="rounded=1;arcSize=12;dashed=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7C3AED;fontColor=#111827;fontSize=12;align=left;spacingLeft=12;spacingRight=10;" vertex="1" parent="1">
+          <mxGeometry x="946" y="315" width="230" height="175" as="geometry"/>
+        </mxCell>
+        <mxCell id="tech_bar" value="&lt;b&gt;Подтвержденные принципы обмена&lt;/b&gt;&lt;br&gt;Вход только через К4 (своей регистрации в К3 нет) · Базы данных между сервисами не дублируются · Сбой смежного сервиса не роняет К3&lt;br&gt;Перенос и отмену волн в календарь К4 отправляет К1 без дублей от К3 · Согласовано 3↔1 (10.12), 3↔2 (12.12) и 3↔4 (09.12), детали API — в OpenAPI" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#475569;fontColor=#1E293B;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="24" y="545" width="1152" height="86" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_k4_k3" value="Вход, роли и данные&lt;br&gt;профиля для анкеты" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;fontStyle=1;" edge="1" parent="1" source="k4_box" target="k3_box">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="360" y="215"/><mxPoint x="360" y="215"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_k3_k4" value="Доступные курсы, сводка&lt;br&gt;«Мое», уведомления&lt;br&gt;и дедлайны" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;fontStyle=1;" edge="1" parent="1" source="k3_box" target="k4_box">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="360" y="355"/><mxPoint x="360" y="355"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_k3_k1" value="Закрытая волна (очно / онлайн),&lt;br&gt;лимит мест, приглашения" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;fontStyle=1;" edge="1" parent="1" source="k3_box" target="k1_box">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="836" y="138"/><mxPoint x="836" y="138"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_k1_k3" value="Статусы записи, отметка и правка&lt;br&gt;явки (по запросу К3)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;fontStyle=1;" edge="1" parent="1" source="k1_box" target="k3_box">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="836" y="210"/><mxPoint x="836" y="210"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_k3_k2" value="Все прошедшие с баллами&lt;br&gt;и желаемой ролью&lt;br&gt;(напр., 40 чел. на 25 мест)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;fontStyle=1;" edge="1" parent="1" source="k3_box" target="k2_box">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="836" y="358"/><mxPoint x="836" y="358"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_k2_k3" value="Статус «принят / не принят / вышел»&lt;br&gt;+ запрос актуальных данных" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;fontStyle=1;" edge="1" parent="1" source="k2_box" target="k3_box">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="836" y="435"/><mxPoint x="836" y="435"/></Array></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

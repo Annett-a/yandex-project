@@ -1,0 +1,308 @@
+openapi: 3.1.0
+info:
+  title: Курсы и отборы (К3) и Проектный практикум (К2), межсервисный контракт
+  version: 0.3.0
+  description: |
+    Двусторонний межсервисный контракт между сервисом «Курсы и отборы» (К3) и сервисом «Проектный практикум» (К2).
+    Синхронизирован с итогами созвона 3 <-> 2 от 12.12.2026 и структурой `practice-courses.yaml` от К2
+    (итоговый файл в общем репозитории `ecosystem-docs` — `contracts/practice-courses.yaml`).
+
+    ## Принципы и договоренности (созвон 12.12.2026)
+    - **Вызовы service-to-service:** авторизация по сервисному токену Client Credentials (Keycloak, `realm: education`):
+      - от К3 в К2 (`/api/v1/integrations/courses/...`) — сервисный клиент `service-courses`;
+      - от К2 в К3 (`/api/v1/integrations/courses/...` резервный `GET` и `/api/v1/integrations/practice/...`) — сервисный клиент `service-practice`.
+    - **Связь отбора и практикума (`selectionId` без `practicumId`):** привязка задается со стороны К2 при создании практикума. К3 хранит и передает только `selectionId` (только в URL, без дублирования в теле запроса); хранить и передавать `practicumId` со стороны К3 не требуется. Отдельный метод со списком доступных отборов от К3 не нужен.
+    - **Передача полного списка прошедших и состав полей (К3 -> К2):** при публикации итогов отбора К3 отправляет в К2 **всех** прошедших кандидатов без обрезки по числу мест (например, 40 человек на 25 мест; непрошедшие не передаются). Передаются `userId`, общий итоговый балл (`selectionScore`, без разбивки по отдельным этапам/предметам), желаемая роль (`desiredRole`) и статус результата (`selectionStatus`). Операция работает как upsert по ключу `(selectionId, userId)`.
+    - **Желаемая роль (`desiredRole`):** принят единый справочник из 9 ролей К2 (`BACKEND`, `FRONTEND`, `ANALYST`, `DESIGNER`, `QA`, `DEVOPS`, `ML`, `MOBILE`, `OTHER`). Поскольку анкета в К3 полностью настраиваемая (вопрос о роли может отсутствовать или быть необязательным), при отсутствии значения в анкете передается `OTHER`.
+    - **Статусы участия в практикуме (К2 -> К3):** после формирования команд, при пересборке состава или выходе студента К2 отправляет актуальный статус участия по ключу `(selectionId, userId)`:
+      - `ACCEPTED` — принят (зачислен) в практикум;
+      - `NOT_ACCEPTED` — не принят (прошел отбор, но не попал в практикум по числу мест);
+      - `LEFT_OR_REMOVED` — вышел или отчислен в ходе практикума.
+    - **Исключительный пересмотр итогов в К3:** при изменении решения (например, списывание после публикации) К3 повторно передает запись кандидата со статусом `selectionStatus=REVOKED`.
+    - **Разделение уведомлений без дублей:** К3 уведомляет об итоге отбора («прошел» / «не прошел»), К2 — о зачислении в практикум, команде, менторе и изменениях состава.
+    - **Технические правила:** `/api/v1`, `camelCase`, UTC с `Z`, `userId` в `UUID v4`, ошибки RFC 9457 (`application/problem+json`), пагинация `page`/`size`, таймаут <= 3 секунд, при сбое смежного сервиса К3 и К2 сохраняют работоспособность.
+servers:
+  - url: http://localhost:8082
+    description: Сервис «Проектный практикум» (К2) — при вызовах от К3
+  - url: http://localhost:8083
+    description: Сервис «Курсы и отборы» (К3) — при вызовах от К2
+security:
+  - serviceBearerAuth: []
+tags:
+  - name: Отбор (К3 -> К2)
+  - name: Повторная проверка и участие (К2 -> К3)
+paths:
+  /api/v1/integrations/courses/selections/{selectionId}/participants:
+    parameters:
+      - $ref: '#/components/parameters/SelectionId'
+    post:
+      tags: [Отбор (К3 -> К2)]
+      summary: Передать прошедших отбор студентов (К3 -> К2)
+      description: |
+        Вызывается сервисом К3 сразу после публикации итогов отбора и при пересмотре результата (`REVOKED`).
+        Передается весь список прошедших кандидатов с общим итоговым баллом и желаемой ролью (независимо от лимита мест в практикуме).
+        Непрошедшие кандидаты не передаются. Операция выполняется как upsert по ключу `(selectionId, userId)`.
+      operationId: importSelectionParticipants
+      servers:
+        - url: http://localhost:8082
+          description: Сервис «Проектный практикум» (К2)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SelectionParticipantsRequest'}
+            example:
+              participants:
+                - userId: 0c8f0f6e-7d1a-45a1-8a4a-0f9f4b2d3c11
+                  desiredRole: ANALYST
+                  selectionScore: 86.5
+                  selectionStatus: PASSED
+                - userId: 4e1a9a2b-6b7c-4d2e-9f10-2a3b4c5d6e7f
+                  desiredRole: OTHER
+                  selectionScore: 79.0
+                  selectionStatus: PASSED
+      responses:
+        '200':
+          description: Данные приняты Практикумом (или повторно обработаны идемпотентно)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SelectionImportResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+    get:
+      tags: [Повторная проверка и участие (К2 -> К3)]
+      summary: Получить переданных участников отбора для повторной синхронизации (К2 -> К3)
+      description: Служебный метод на стороне К3 для проверки и повторной досинхронизации результатов отбора сервисом Практикума.
+      operationId: getSelectionParticipants
+      servers:
+        - url: http://localhost:8083
+          description: Сервис «Курсы и отборы» (К3)
+      parameters:
+        - name: userId
+          in: query
+          description: Опциональный фильтр по одному кандидату (`UUID v4`)
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Страница участников отбора
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SelectionParticipantPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /api/v1/integrations/practice/selections/{selectionId}/enrollment-status:
+    parameters:
+      - $ref: '#/components/parameters/SelectionId'
+    post:
+      tags: [Повторная проверка и участие (К2 -> К3)]
+      summary: Передать или обновить статус участия в практикуме (К2 -> К3)
+      description: |
+        Вызывается сервисом К2 после формирования команд, при пересборке состава, выходе/отчислении студента или изменении статуса участия.
+        К3 сохраняет статус (`ACCEPTED`, `NOT_ACCEPTED`, `LEFT_OR_REMOVED`) отдельно от итога отбора. Операция выполняется как upsert по ключу `(selectionId, userId)`.
+      operationId: sendEnrollmentStatus
+      servers:
+        - url: http://localhost:8083
+          description: Сервис «Курсы и отборы» (К3)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EnrollmentStatusRequest'}
+            example:
+              practicumId: 6d4b0e12-1c7a-4e39-8f25-7a2b3c4d5e66
+              participants:
+                - userId: 0c8f0f6e-7d1a-45a1-8a4a-0f9f4b2d3c11
+                  enrollmentStatus: ACCEPTED
+                  teamId: 2d5e7a11-0d8b-4b32-9d21-1a2c3e4f5b67
+                - userId: 4e1a9a2b-6b7c-4d2e-9f10-2a3b4c5d6e7f
+                  enrollmentStatus: NOT_ACCEPTED
+                  teamId: null
+      responses:
+        '200':
+          description: Статусы приняты
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+components:
+  securitySchemes:
+    serviceBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Сервисный токен (`service-courses` при вызовах в К2, `service-practice` при вызовах в К3; Keycloak `realm: education`).'
+  parameters:
+    SelectionId:
+      name: selectionId
+      in: path
+      required: true
+      description: Идентификатор отбора в К3 (`UUID v4`)
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string, format: uuid}
+  responses:
+    BadRequest:
+      description: Ошибка проверки запроса (`VALIDATION_ERROR`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthorized:
+      description: Отсутствует или недействителен сервисный токен
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: У сервисного клиента нет нужной роли или прав доступа
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Отбор, практикум или пользователь не найден
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Конфликт состояния (например, попытка зачислить кандидата со статусом `REVOKED`)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ServiceUnavailable:
+      description: Смежный сервис временно недоступен, повторить позже
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: {type: string}
+              message: {type: string}
+    DesiredRole:
+      type: string
+      enum:
+        - BACKEND
+        - FRONTEND
+        - ANALYST
+        - DESIGNER
+        - QA
+        - DEVOPS
+        - ML
+        - MOBILE
+        - OTHER
+      description: Единый справочник желаемых ролей в команде К2 (согласован 12.12.2026).
+    SelectionStatus:
+      type: string
+      enum: [PASSED, REVOKED]
+      description: |
+        `PASSED` — кандидат прошел отбор.
+        `REVOKED` — результат отбора пересмотрен (отозван, например при списывании).
+    EnrollmentStatus:
+      type: string
+      enum: [ACCEPTED, NOT_ACCEPTED, LEFT_OR_REMOVED]
+      description: |
+        `ACCEPTED` — принят (зачислен) в практикум.
+        `NOT_ACCEPTED` — не принят (прошел отбор, но не попал в практикум из-за лимита мест).
+        `LEFT_OR_REMOVED` — вышел или отчислен в ходе практикума.
+    SelectionParticipant:
+      type: object
+      required: [userId, desiredRole, selectionScore, selectionStatus]
+      properties:
+        userId: {type: string, format: uuid}
+        desiredRole: {$ref: '#/components/schemas/DesiredRole'}
+        selectionScore:
+          type: number
+          minimum: 0
+          description: Общий итоговый балл отбора (без разбивки по отдельным этапам).
+        selectionStatus: {$ref: '#/components/schemas/SelectionStatus'}
+    SelectionParticipantsRequest:
+      type: object
+      required: [participants]
+      properties:
+        participants:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/SelectionParticipant'}
+    SelectionImportResult:
+      type: object
+      required: [accepted, rejected]
+      properties:
+        accepted: {type: integer, minimum: 0}
+        rejected: {type: integer, minimum: 0}
+        rejectedParticipants:
+          type: array
+          items:
+            type: object
+            required: [userId, reason]
+            properties:
+              userId: {type: string, format: uuid}
+              reason: {type: string}
+    SelectionParticipantPage:
+      type: object
+      required: [content, page, size, totalElements]
+      properties:
+        content:
+          type: array
+          items: {$ref: '#/components/schemas/SelectionParticipant'}
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+    EnrollmentParticipantItem:
+      type: object
+      required: [userId, enrollmentStatus]
+      properties:
+        userId: {type: string, format: uuid}
+        enrollmentStatus: {$ref: '#/components/schemas/EnrollmentStatus'}
+        teamId:
+          type: [string, 'null']
+          format: uuid
+          description: Идентификатор команды; может отсутствовать или меняться при пересборке состава.
+    EnrollmentStatusRequest:
+      type: object
+      required: [practicumId, participants]
+      properties:
+        practicumId:
+          type: string
+          format: uuid
+          description: Идентификатор практикума на стороне К2.
+        participants:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/EnrollmentParticipantItem'}
